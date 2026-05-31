@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ipnet — Subnet Calculator | Anggi Prasetyo</title>
+    <meta name="description" content="Subnet calculator, VLSM allocator, supernet aggregator, mask converter — built for CCNA/CCNP study and daily networking ops.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+        }
+        .code-font { font-family: 'Fira Code', monospace; }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #020617; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+        .tab-btn.active {
+            background: rgba(6, 182, 212, 0.15);
+            color: #22d3ee;
+            border-color: rgba(6, 182, 212, 0.4);
+        }
+
+        /* Result table niceties */
+        .result-table th {
+            text-align: left;
+            padding: 0.5rem 0.75rem;
+            background: rgba(15, 23, 42, 0.6);
+            color: #94a3b8;
+            font-weight: 600;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 1px solid #1e293b;
+        }
+        .result-table td {
+            padding: 0.6rem 0.75rem;
+            border-bottom: 1px solid #1e293b;
+            font-size: 0.875rem;
+        }
+        .result-table tr:hover td { background: rgba(15, 23, 42, 0.4); }
+
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in { animation: fade-in 0.3s ease-out; }
+
+        /* Spinner */
+        .spinner {
+            width: 14px; height: 14px;
+            border: 2px solid rgba(6, 182, 212, 0.3);
+            border-top-color: #22d3ee;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden">
+
+    <!-- Ambient Glow Background -->
+    <div class="fixed top-0 left-0 w-full h-full pointer-events-none z-0 overflow-hidden">
+        <div class="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-cyan-500/5 blur-[120px]"></div>
+        <div class="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-emerald-500/5 blur-[120px]"></div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 backdrop-blur-md bg-slate-950/80 border-b border-slate-800/80">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <a href="/" class="flex items-center space-x-2">
+                    <div class="bg-gradient-to-r from-cyan-500 to-emerald-500 p-2 rounded-lg text-slate-950">
+                        <i class="fa-solid fa-network-wired text-lg font-bold"></i>
+                    </div>
+                    <span class="code-font font-bold text-lg tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-emerald-400">
+                        ipnet
+                    </span>
+                    <span class="hidden sm:inline text-slate-500 code-font text-xs ml-2">// subnet toolkit</span>
+                </a>
+                <a href="https://anggiprasetyo.my.id/" class="code-font text-xs text-slate-400 hover:text-cyan-400 transition-colors flex items-center space-x-1.5">
+                    <i class="fa-solid fa-arrow-left text-[10px]"></i>
+                    <span>back to portfolio</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <header class="relative pt-12 pb-8 z-10 px-4">
+        <div class="max-w-6xl mx-auto">
+            <div class="inline-flex items-center space-x-2 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1.5 rounded-full text-xs font-semibold code-font mb-4">
+                <span class="relative flex h-2 w-2">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                <span>SERVICE: ipnet/v1 · STATUS: 200 OK</span>
+            </div>
+            <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight">
+                <span class="bg-gradient-to-r from-cyan-400 via-sky-400 to-emerald-400 text-transparent bg-clip-text">
+                    Subnet Calculator
+                </span>
+                <span class="text-slate-300"> · </span>
+                <span class="text-slate-300">VLSM</span>
+                <span class="text-slate-300"> · </span>
+                <span class="text-slate-300">Supernet</span>
+            </h1>
+            <p class="text-slate-400 text-sm sm:text-base mt-3 max-w-2xl leading-relaxed">
+                Hitung network/broadcast/host range, alokasi VLSM, supernet aggregation, mask conversion.
+                Bahan latihan untuk CCNA/CCNP, juga buat ngecek subnet di lapangan.
+            </p>
+        </div>
+    </header>
+
+    <!-- Main app -->
+    <main class="relative z-10 px-4 pb-20">
+        <div class="max-w-6xl mx-auto">
+
+            <!-- Tab strip -->
+            <div class="flex flex-wrap gap-2 mb-6 code-font text-xs">
+                <button class="tab-btn active px-4 py-2 rounded-lg border border-slate-800 bg-slate-900/40 text-slate-300 hover:border-cyan-500/30 transition-all" data-tab="calc">
+                    <i class="fa-solid fa-calculator mr-1.5"></i>calc
+                </button>
+                <button class="tab-btn px-4 py-2 rounded-lg border border-slate-800 bg-slate-900/40 text-slate-300 hover:border-cyan-500/30 transition-all" data-tab="vlsm">
+                    <i class="fa-solid fa-ruler-combined mr-1.5"></i>vlsm
+                </button>
+                <button class="tab-btn px-4 py-2 rounded-lg border border-slate-800 bg-slate-900/40 text-slate-300 hover:border-cyan-500/30 transition-all" data-tab="split">
+                    <i class="fa-solid fa-scissors mr-1.5"></i>split
+                </button>
+                <button class="tab-btn px-4 py-2 rounded-lg border border-slate-800 bg-slate-900/40 text-slate-300 hover:border-cyan-500/30 transition-all" data-tab="summary">
+                    <i class="fa-solid fa-layer-group mr-1.5"></i>summary
+                </button>
+                <button class="tab-btn px-4 py-2 rounded-lg border border-slate-800 bg-slate-900/40 text-slate-300 hover:border-cyan-500/30 transition-all" data-tab="check">
+                    <i class="fa-solid fa-circle-check mr-1.5"></i>check
+                </button>
+                <button class="tab-btn px-4 py-2 rounded-lg border border-slate-800 bg-slate-900/40 text-slate-300 hover:border-cyan-500/30 transition-all" data-tab="convert">
+                    <i class="fa-solid fa-arrow-right-arrow-left mr-1.5"></i>convert
+                </button>
+            </div>
+
+            <!-- Form area -->
+            <div class="bg-slate-900/30 border border-slate-800 rounded-2xl overflow-hidden">
+                <!-- Title bar like terminal -->
+                <div class="flex items-center justify-between px-4 py-2.5 bg-slate-950/60 border-b border-slate-800">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-red-500/70"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-yellow-500/70"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/70"></span>
+                    </div>
+                    <span class="code-font text-[11px] text-slate-500" id="cmd-label">~/ipnet calc</span>
+                </div>
+
+                <div class="p-5 sm:p-6">
+
+                    <!-- TAB: calc -->
+                    <div data-panel="calc" class="panel space-y-4">
+                        <p class="text-xs text-slate-500 code-font">// Show full info: network, broadcast, host range, mask binary, class, type</p>
+                        <div>
+                            <label class="block text-xs code-font text-slate-400 mb-1.5">target (IP/CIDR)</label>
+                            <input type="text" id="calc-target" value="192.168.1.10/24"
+                                placeholder="192.168.1.10/24"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-200 code-font text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button class="run-btn px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-600 hover:to-emerald-600 text-slate-950 font-semibold rounded-lg text-sm flex items-center space-x-2" data-action="calc">
+                                <i class="fa-solid fa-bolt text-xs"></i><span>Run</span>
+                            </button>
+                            <span class="text-xs text-slate-600 code-font">examples: 10.0.5.42/16 · 172.16.0.1/12 · 8.8.8.8/30</span>
+                        </div>
+                    </div>
+
+                    <!-- TAB: vlsm -->
+                    <div data-panel="vlsm" class="panel space-y-4 hidden">
+                        <p class="text-xs text-slate-500 code-font">// Allocate VLSM subnets for a list of host requirements (largest first, auto-aligned)</p>
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs code-font text-slate-400 mb-1.5">base network</label>
+                                <input type="text" id="vlsm-base" value="10.0.0.0/16"
+                                    class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-200 code-font text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30">
+                            </div>
+                            <div>
+                                <label class="block text-xs code-font text-slate-400 mb-1.5">host requirements (comma-separated)</label>
+                                <input type="text" id="vlsm-hosts" value="100,50,25,10"
+                                    class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-200 code-font text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30">
+                            </div>
+                        </div>
+                        <button class="run-btn px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-600 hover:to-emerald-600 text-slate-950 font-semibold rounded-lg text-sm flex items-center space-x-2" data-action="vlsm">
+                            <i class="fa-solid fa-bolt text-xs"></i><span>Allocate</span>
+                        </button>
+                    </div>
+
+                    <!-- TAB: split -->
+                    <div data-panel="split" class="panel space-y-4 hidden">
+                        <p class="text-xs text-slate-500 code-font">// Split a network into N equal-sized subnets at a longer prefix</p>
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs code-font text-slate-400 mb-1.5">network</label>
+                                <input type="text" id="split-network" value="192.168.1.0/24"
+                                    class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-200 code-font text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30">
+                            </div>
+                            <div>
+                                <label class="block text-xs code-font text-slate-400 mb-1.5">new prefix</label>
+                                <input type="text" id="split-prefix" value="/26"
+                                    class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-200 code-font text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30">
+                            </div>
+                        </div>
+                        <button class="run-btn px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-600 hover:to-emerald-600 text-slate-950 font-semibold rounded-lg text-sm flex items-center space-x-2" data-action="split">
+                            <i class="fa-solid fa-bolt text-xs"></i><span>Split</span>
+                        </button>
+                    </div>
+
+                    <!-- TAB: summary -->
+                    <div data-panel="summary" class="panel space-y-4 hidden">
+                        <p class="text-xs text-slate-500 code-font">// Aggregate multiple networks into the smallest enclosing supernet (CIDR collapse)</p>
+                        <div>
+                            <label class="block text-xs code-font text-slate-400 mb-1.5">networks (one per line, or comma-separated)</label>
+                            <textarea id="summary-networks" rows="4"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-200 code-font text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30 resize-none"
+                            >192.168.0.0/24
+192.168.1.0/24
+192.168.2.0/24
+192.168.3.0/24</textarea>
+                        </div>
+                        <button class="run-btn px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-600 hover:to-emerald-600 text-slate-950 font-semibold rounded-lg text-sm flex items-center space-x-2" data-action="summary">
+                            <i class="fa-solid fa-bolt text-xs"></i><span>Aggregate</span>
+                        </button>
+                    </div>
+
+                    <!-- TAB: check -->
+                    <div data-panel="check" class="panel space-y-4 hidden">
+                        <p class="text-xs text-slate-500 code-font">// Test if an IP address is inside a given network range</p>
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs code-font text-slate-400 mb-1.5">ip</label>
+                                <input type="text" id="check-ip" value="10.0.5.10"
+                                    class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-200 code-font text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30">
+                            </div>
+                            <div>
+                                <label class="block text-xs code-font text-slate-400 mb-1.5">network (CIDR)</label>
+                                <input type="text" id="check-network" value="10.0.0.0/16"
+                                    class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-200 code-font text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30">
+                            </div>
+                        </div>
+                        <button class="run-btn px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-600 hover:to-emerald-600 text-slate-950 font-semibold rounded-lg text-sm flex items-center space-x-2" data-action="check">
+                            <i class="fa-solid fa-bolt text-xs"></i><span>Check</span>
+                        </button>
+                    </div>
+
+                    <!-- TAB: convert -->
+                    <div data-panel="convert" class="panel space-y-4 hidden">
+                        <p class="text-xs text-slate-500 code-font">// Convert mask format: CIDR ↔ dotted decimal ↔ wildcard ↔ binary</p>
+                        <div>
+                            <label class="block text-xs code-font text-slate-400 mb-1.5">value (mask in any format)</label>
+                            <input type="text" id="convert-value" value="/27"
+                                placeholder="/27 or 255.255.255.224"
+                                class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-2.5 text-slate-200 code-font text-sm focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30">
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button class="run-btn px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-600 hover:to-emerald-600 text-slate-950 font-semibold rounded-lg text-sm flex items-center space-x-2" data-action="convert">
+                                <i class="fa-solid fa-bolt text-xs"></i><span>Convert</span>
+                            </button>
+                            <button class="quick-fill code-font text-xs text-slate-400 hover:text-cyan-400 px-3 py-2 border border-slate-800 rounded-lg" data-fill="/24">/24</button>
+                            <button class="quick-fill code-font text-xs text-slate-400 hover:text-cyan-400 px-3 py-2 border border-slate-800 rounded-lg" data-fill="/30">/30</button>
+                            <button class="quick-fill code-font text-xs text-slate-400 hover:text-cyan-400 px-3 py-2 border border-slate-800 rounded-lg" data-fill="255.255.255.252">255.255.255.252</button>
+                            <button class="quick-fill code-font text-xs text-slate-400 hover:text-cyan-400 px-3 py-2 border border-slate-800 rounded-lg" data-fill="0.0.0.255">0.0.0.255 (wildcard)</button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Result area -->
+            <div id="result-wrap" class="mt-6 hidden">
+                <div class="bg-slate-900/30 border border-slate-800 rounded-2xl overflow-hidden fade-in">
+                    <div class="flex items-center justify-between px-4 py-2.5 bg-slate-950/60 border-b border-slate-800">
+                        <span class="code-font text-[11px] text-slate-500"><i class="fa-solid fa-terminal text-cyan-400 mr-1.5"></i>Output</span>
+                        <button id="copy-json" class="code-font text-[11px] text-slate-500 hover:text-cyan-400 transition-colors">
+                            <i class="fa-solid fa-copy mr-1"></i><span>copy json</span>
+                        </button>
+                    </div>
+                    <div id="result-body" class="p-5 sm:p-6">
+                        <!-- populated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- API doc collapsible -->
+            <details class="mt-8 bg-slate-900/20 border border-slate-800 rounded-xl overflow-hidden">
+                <summary class="cursor-pointer px-5 py-3 code-font text-xs text-slate-400 hover:text-cyan-400 select-none">
+                    <i class="fa-solid fa-code mr-2"></i>// API endpoints (all POST, JSON body)
+                </summary>
+                <div class="px-5 pb-5 code-font text-[12px] text-slate-400 space-y-2 overflow-x-auto">
+                    <div><span class="text-cyan-400">POST</span> /api/calc <span class="text-slate-600">→</span> {target: "192.168.1.10/24"}</div>
+                    <div><span class="text-cyan-400">POST</span> /api/vlsm <span class="text-slate-600">→</span> {base: "10.0.0.0/16", hosts: "100,50,25,10"}</div>
+                    <div><span class="text-cyan-400">POST</span> /api/split <span class="text-slate-600">→</span> {network: "192.168.1.0/24", new_prefix: "/26"}</div>
+                    <div><span class="text-cyan-400">POST</span> /api/summary <span class="text-slate-600">→</span> {networks: ["192.168.0.0/24", "192.168.1.0/24"]}</div>
+                    <div><span class="text-cyan-400">POST</span> /api/check <span class="text-slate-600">→</span> {ip: "10.0.5.10", network: "10.0.0.0/16"}</div>
+                    <div><span class="text-cyan-400">POST</span> /api/convert <span class="text-slate-600">→</span> {value: "/27"}</div>
+                    <div class="text-slate-600 mt-3">Response: { ok: true, data: {...} } or { ok: false, error: "..." }</div>
+                </div>
+            </details>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 border-t border-slate-900 py-6 px-4">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 code-font text-xs text-slate-500">
+            <div>// built by <a href="https://anggiprasetyo.my.id/" class="text-cyan-400 hover:text-emerald-400">anggi prasetyo</a></div>
+            <div>also available as CLI: <code class="text-slate-300 bg-slate-900 px-2 py-0.5 rounded">ipnet calc 192.168.1.10/24</code></div>
+        </div>
+    </footer>
+
+    <script>
+        // ─── Tab switching ────────────────────────────────────────────
+        const tabs = document.querySelectorAll('.tab-btn');
+        const panels = document.querySelectorAll('.panel');
+        const cmdLabel = document.getElementById('cmd-label');
+        const resultWrap = document.getElementById('result-wrap');
+        const resultBody = document.getElementById('result-body');
+
+        tabs.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const t = btn.dataset.tab;
+                tabs.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                panels.forEach(p => p.classList.toggle('hidden', p.dataset.panel !== t));
+                cmdLabel.textContent = `~/ipnet ${t}`;
+                resultWrap.classList.add('hidden');
+            });
+        });
+
+        // ─── Quick fill (convert tab) ─────────────────────────────────
+        document.querySelectorAll('.quick-fill').forEach(b => {
+            b.addEventListener('click', () => {
+                document.getElementById('convert-value').value = b.dataset.fill;
+            });
+        });
+
+        // ─── Run handlers ─────────────────────────────────────────────
+        let lastJson = null;
+
+        function setLoading(btn, loading) {
+            if (loading) {
+                btn.dataset.original = btn.innerHTML;
+                btn.innerHTML = '<span class="spinner"></span><span>Running...</span>';
+                btn.disabled = true;
+            } else {
+                btn.innerHTML = btn.dataset.original;
+                btn.disabled = false;
+            }
+        }
+
+        function showError(msg) {
+            resultWrap.classList.remove('hidden');
+            resultBody.innerHTML = `
+                <div class="flex items-start gap-3 text-red-400 code-font text-sm">
+                    <i class="fa-solid fa-circle-exclamation mt-0.5"></i>
+                    <div>
+                        <div class="font-semibold">Error</div>
+                        <div class="text-slate-400 mt-1">${escapeHtml(msg)}</div>
+                    </div>
+                </div>`;
+        }
+
+        function escapeHtml(s) {
+            return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        }
+
+        async function runApi(action, body) {
+            const r = await fetch(`/api/${action}`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(body)
+            });
+            return r.json();
+        }
+
+        // ─── Renderers ────────────────────────────────────────────────
+        function fmt(n) {
+            return Number(n).toLocaleString();
+        }
+
+        function renderCalc(d) {
+            return `
+                <div class="text-cyan-400 code-font text-sm mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-satellite-dish"></i>
+                    <span class="text-slate-300">${escapeHtml(d.input)}</span>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-x-8 gap-y-3 code-font text-sm">
+                    ${kv('Network address', d.network, 'cyan')}
+                    ${kv('Broadcast address', d.broadcast, 'cyan')}
+                    ${kv('Subnet mask', `${d.mask} <span class="text-slate-600">(/${d.prefix})</span>`)}
+                    ${kv('Wildcard mask', `${d.wildcard} <span class="text-slate-600">(Cisco ACL)</span>`)}
+                    ${kv('Mask binary', `<span class="text-[12px]">${d.binary}</span>`)}
+                    ${kv('First usable host', d.first_host, 'green')}
+                    ${kv('Last usable host', d.last_host, 'green')}
+                    ${kv('Total addresses', fmt(d.total))}
+                    ${kv('Usable hosts', `<strong class="text-emerald-400">${fmt(d.usable)}</strong>`)}
+                    ${kv('Class', d.class)}
+                    ${kv('Type', d.type, d.type.includes('private') ? 'green' : (d.type === 'public' ? 'cyan' : 'amber'))}
+                </div>
+            `;
+        }
+
+        function kv(k, v, color) {
+            const colors = {
+                cyan: 'text-cyan-400', green: 'text-emerald-400', amber: 'text-amber-400'
+            };
+            const cls = colors[color] || 'text-slate-200';
+            return `
+                <div class="flex justify-between gap-4 py-1 border-b border-slate-800/40">
+                    <span class="text-slate-500">${k}</span>
+                    <span class="${cls} text-right">${v}</span>
+                </div>`;
+        }
+
+        function renderVlsm(d) {
+            const rows = d.rows.map(r => {
+                if (r.error) {
+                    return `<tr><td>${r.hosts}</td><td>/${r.prefix}</td><td colspan="4" class="text-red-400">${escapeHtml(r.error)}</td></tr>`;
+                }
+                return `
+                    <tr>
+                        <td class="text-amber-400 text-right">${fmt(r.hosts)}</td>
+                        <td class="text-cyan-400">/${r.prefix}</td>
+                        <td class="text-white font-semibold">${r.network}</td>
+                        <td class="text-slate-400">${r.mask}</td>
+                        <td class="text-emerald-400">${r.first} → ${r.last}</td>
+                        <td class="text-slate-500">${r.broadcast}</td>
+                    </tr>`;
+            }).join('');
+            return `
+                <div class="text-cyan-400 code-font text-sm mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-ruler-combined"></i>
+                    <span class="text-slate-300">VLSM ${escapeHtml(d.base)} → ${d.rows.length} block(s)</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="result-table w-full code-font">
+                        <thead><tr>
+                            <th class="text-right">Hosts</th>
+                            <th>Prefix</th>
+                            <th>Network</th>
+                            <th>Mask</th>
+                            <th>First → Last</th>
+                            <th>Broadcast</th>
+                        </tr></thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                </div>
+                <div class="mt-4 text-xs code-font text-slate-500">
+                    Used <span class="text-cyan-400">${fmt(d.used)}</span> / ${fmt(d.total)} addresses
+                    (${d.percent}%) · Remaining: <span class="text-emerald-400">${fmt(d.remaining)}</span>
+                </div>`;
+        }
+
+        function renderSplit(d) {
+            const rows = d.rows.map(r => `
+                <tr>
+                    <td class="text-slate-500 text-right">${r.n}</td>
+                    <td class="text-white font-semibold">${r.network}</td>
+                    <td class="text-slate-400">${r.broadcast}</td>
+                    <td class="text-emerald-400 text-right">${fmt(r.hosts)}</td>
+                </tr>`).join('');
+            const note = d.truncated
+                ? `<div class="mt-3 text-xs text-amber-400 code-font">⚠ Showing first 256 of ${fmt(d.total_subnets)} subnets — narrow your prefix to see all.</div>`
+                : '';
+            return `
+                <div class="text-cyan-400 code-font text-sm mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-scissors"></i>
+                    <span class="text-slate-300">${escapeHtml(d.network)} → /${d.new_prefix} · ${fmt(d.total_subnets)} subnets</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="result-table w-full code-font">
+                        <thead><tr>
+                            <th class="text-right">#</th><th>Network</th><th>Broadcast</th><th class="text-right">Hosts</th>
+                        </tr></thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                </div>${note}`;
+        }
+
+        function renderSummary(d) {
+            const inputList = d.input.map(n => `<li>· ${escapeHtml(n)}</li>`).join('');
+            const result = d.result.map(r => `
+                <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-3 code-font">
+                    <div class="text-emerald-400 font-bold text-lg">${escapeHtml(r.network)}</div>
+                    <div class="text-xs text-slate-500 mt-1">mask=${r.mask} · hosts=${fmt(r.hosts)}</div>
+                </div>`).join('');
+            const note = !d.contiguous
+                ? `<div class="mt-3 text-xs text-amber-400 code-font">⚠ Not contiguous — ${d.result.length} blocks needed</div>`
+                : '';
+            return `
+                <div class="text-cyan-400 code-font text-sm mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span class="text-slate-300">Aggregating ${d.input.length} network(s)</span>
+                </div>
+                <ul class="text-xs code-font text-slate-500 mb-4 space-y-0.5">${inputList}</ul>
+                <div class="text-xs code-font text-slate-400 mb-2">→ Summary:</div>
+                <div class="space-y-2">${result}</div>${note}`;
+        }
+
+        function renderCheck(d) {
+            const ok = d.inside;
+            const color = ok ? 'emerald' : 'red';
+            const icon = ok ? 'circle-check' : 'circle-xmark';
+            const verdict = ok ? 'YES' : 'NO';
+            const subtitle = ok
+                ? `${escapeHtml(d.ip)} is inside <strong>${escapeHtml(d.network)}</strong>`
+                : `${escapeHtml(d.ip)} is <strong>NOT</strong> inside ${escapeHtml(d.network)}`;
+            return `
+                <div class="border border-${color}-500/40 bg-${color}-500/5 rounded-xl p-5">
+                    <div class="flex items-center gap-3 mb-2">
+                        <i class="fa-solid fa-${icon} text-${color}-400 text-2xl"></i>
+                        <span class="text-${color}-400 text-2xl font-bold code-font">${verdict}</span>
+                    </div>
+                    <div class="text-slate-300 code-font text-sm">${subtitle}</div>
+                    <div class="mt-3 text-xs code-font text-slate-500">
+                        Network range: ${escapeHtml(d.range_start)} → ${escapeHtml(d.range_end)}
+                    </div>
+                </div>`;
+        }
+
+        function renderConvert(d) {
+            return `
+                <div class="text-cyan-400 code-font text-sm mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                    <span class="text-slate-300">Mask conversion</span>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-x-8 gap-y-3 code-font text-sm">
+                    ${kv('CIDR prefix', `<strong class="text-cyan-400">/${d.prefix}</strong>`)}
+                    ${kv('Dotted decimal', d.mask, 'green')}
+                    ${kv('Wildcard (Cisco)', d.wildcard)}
+                    ${kv('Binary', `<span class="text-[12px]">${d.binary}</span>`)}
+                    ${kv('Total addresses', fmt(d.total))}
+                    ${kv('Usable hosts', `<strong class="text-emerald-400">${fmt(d.usable)}</strong>`)}
+                </div>`;
+        }
+
+        const renderers = {
+            calc: renderCalc, vlsm: renderVlsm, split: renderSplit,
+            summary: renderSummary, check: renderCheck, convert: renderConvert
+        };
+
+        // ─── Wire run buttons ─────────────────────────────────────────
+        document.querySelectorAll('.run-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const action = btn.dataset.action;
+                const body = collectBody(action);
+                if (!body) return;
+
+                setLoading(btn, true);
+                try {
+                    const res = await runApi(action, body);
+                    if (!res.ok) {
+                        showError(res.error || 'unknown error');
+                        return;
+                    }
+                    lastJson = res.data;
+                    resultWrap.classList.remove('hidden');
+                    resultBody.innerHTML = renderers[action](res.data);
+                    resultBody.classList.remove('fade-in'); void resultBody.offsetWidth; resultBody.classList.add('fade-in');
+                } catch (e) {
+                    showError(e.message || String(e));
+                } finally {
+                    setLoading(btn, false);
+                }
+            });
+        });
+
+        function collectBody(action) {
+            switch (action) {
+                case 'calc':    return { target: document.getElementById('calc-target').value };
+                case 'vlsm':    return { base: document.getElementById('vlsm-base').value,
+                                          hosts: document.getElementById('vlsm-hosts').value };
+                case 'split':   return { network: document.getElementById('split-network').value,
+                                          new_prefix: document.getElementById('split-prefix').value };
+                case 'summary': return { networks: document.getElementById('summary-networks').value };
+                case 'check':   return { ip: document.getElementById('check-ip').value,
+                                          network: document.getElementById('check-network').value };
+                case 'convert': return { value: document.getElementById('convert-value').value };
+            }
+            return null;
+        }
+
+        // Enter key submits the active panel
+        document.querySelectorAll('input').forEach(inp => {
+            inp.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    const panel = inp.closest('.panel');
+                    if (!panel) return;
+                    const btn = panel.querySelector('.run-btn');
+                    if (btn) btn.click();
+                }
+            });
+        });
+
+        // Copy JSON
+        document.getElementById('copy-json').addEventListener('click', async () => {
+            if (!lastJson) return;
+            try {
+                await navigator.clipboard.writeText(JSON.stringify(lastJson, null, 2));
+                const btn = document.getElementById('copy-json');
+                const orig = btn.innerHTML;
+                btn.innerHTML = '<i class="fa-solid fa-check mr-1"></i><span>copied</span>';
+                btn.classList.add('text-emerald-400');
+                setTimeout(() => { btn.innerHTML = orig; btn.classList.remove('text-emerald-400'); }, 1500);
+            } catch (e) { /* clipboard blocked */ }
+        });
+
+        // Auto-run calc on load (so the page isn't empty)
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelector('.run-btn[data-action="calc"]').click();
+        });
+    </script>
+</body>
+</html>

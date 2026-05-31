@@ -1,0 +1,18 @@
+[Unit]
+Description=ipnet web - subnet calculator (Flask + gunicorn)
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/opt/ipnet-web
+ExecStart=/opt/ipnet-web/venv/bin/python3 -m gunicorn --bind 127.0.0.1:8090 --workers 2 --threads 4 --timeout 30 --access-logfile /var/log/ipnet-web/access.log --error-logfile /var/log/ipnet-web/error.log --chdir /opt/ipnet-web/app server:app
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=4096
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
